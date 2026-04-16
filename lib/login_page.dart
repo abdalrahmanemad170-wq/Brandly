@@ -1,11 +1,35 @@
-
-
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'forget_password.dart';
 import 'signup.dart';
 
+// ====================== Static Dummy Users ======================
+class AuthService {
+  static final List<Map<String, dynamic>> _users = [
+    {
+      'email': 'seller@brandly.com',
+      'password': '123456',
+      'role': 'seller',
+    },
+    {
+      'email': 'user@brandly.com',
+      'password': '123456',
+      'role': 'customer',
+    },
+  ];
+
+  /// Returns the matching user map, or null if credentials are invalid.
+  static Map<String, dynamic>? authenticate(String email, String password) {
+    try {
+      return _users.firstWhere(
+        (u) => u['email'] == email.trim() && u['password'] == password.trim(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+// ====================== LoginPage ======================
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -19,82 +43,44 @@ class _LoginPageState extends State<LoginPage> {
   final GlobalKey<FormState> formState = GlobalKey<FormState>();
   bool isLoading = false;
 
-  // Get user role from Firestore
-  Future<String?> getUserRole(String uid) async {
-    try {
-      DocumentSnapshot doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .get();
-      if (doc.exists) {
-        return doc.get('role') as String?;
-      }
-      return null;
-    } catch (e) {
-      print('Error getting user role: $e');
-      return null;
-    }
-  }
-
   Future<void> login() async {
     if (!formState.currentState!.validate()) return;
 
     setState(() => isLoading = true);
 
-    try {
-      // Login with Firebase
-      UserCredential credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: usernameController.text.trim(),
-        password: passwordController.text.trim(),
+    // Simulate a short network-like delay
+    await Future.delayed(const Duration(milliseconds: 600));
+
+    final user = AuthService.authenticate(
+      usernameController.text,
+      passwordController.text,
+    );
+
+    if (!mounted) return;
+    setState(() => isLoading = false);
+
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Invalid email or password.'),
+          backgroundColor: Colors.red,
+        ),
       );
+      return;
+    }
 
-      // Get user role
-      String? role = await getUserRole(credential.user!.uid);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("Login successful!"),
+        backgroundColor: Colors.green,
+      ),
+    );
 
-    if (mounted) {
-        // Navigate based on role
-        if (role == 'seller') {
-          Navigator.pushReplacementNamed(context, '/seller-home');
-        } else {
-          Navigator.pushReplacementNamed(context, '/home');}
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Login successful!"),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
-    } on FirebaseAuthException catch (e) {
-      String errorMsg = 'Login failed';
-      
-      if (e.code == 'user-not-found') {
-        errorMsg = 'No user found with this email.';
-      } else if (e.code == 'wrong-password') {
-        errorMsg = 'Wrong password.';
-      } else if (e.code == 'invalid-email') {
-        errorMsg = 'Invalid email format.';
-      } else if (e.code == 'user-disabled') {
-        errorMsg = 'This account has been disabled.';
-      }
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(errorMsg), backgroundColor: Colors.red),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => isLoading = false);
-      }
+    // Navigate based on role
+    if (user['role'] == 'seller') {
+      Navigator.pushReplacementNamed(context, '/seller-home');
+    } else {
+      Navigator.pushReplacementNamed(context, '/home');
     }
   }
 
@@ -188,7 +174,7 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                       ),
                       const SizedBox(height: 20),
-                      // Username Field
+                      // Email Field
                       _buildInputField(
                         controller: usernameController,
                         hint: "Email",
@@ -204,7 +190,7 @@ class _LoginPageState extends State<LoginPage> {
                         },
                       ),
                       const SizedBox(height: 40),
-                      // Password
+                      // Password Field
                       _buildInputField(
                         controller: passwordController,
                         hint: "Password",
@@ -225,7 +211,8 @@ class _LoginPageState extends State<LoginPage> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => const ForgotPasswordPage(),
+                                builder: (context) =>
+                                    const ForgotPasswordPage(),
                               ),
                             );
                           },
@@ -283,7 +270,8 @@ class _LoginPageState extends State<LoginPage> {
                           CircleAvatar(
                             radius: 30,
                             backgroundColor: Colors.black,
-                            child: Icon(Icons.apple, color: Colors.white, size: 25),
+                            child: Icon(Icons.apple,
+                                color: Colors.white, size: 25),
                           ),
                           SizedBox(width: 25),
                           CircleAvatar(
